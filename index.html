@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ViRit Media Localization Demo — live backend, fake data</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#111827;color:#e5e7eb}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:28px} .sub{color:#9ca3af}
+.card{background:#1f2937;border:1px solid #374151;border-radius:12px;padding:16px;margin:14px 0}
+button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;font-size:15px;margin:4px 4px 4px 0}
+button:disabled{opacity:.5} .track{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.pill{border:1px solid #4b5563;border-radius:999px;padding:4px 12px;color:#9ca3af}
+.pill.done{background:#14532d;color:#bbf7d0;border-color:#22c55e}
+pre{background:#030712;border-radius:8px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap}
+.err{color:#fca5a5}.ok{color:#86efac} a{color:#93c5fd}
+</style></head><body><main>
+<h1>Media Localization, live on ViRit</h1>
+<p class="sub">Ingest a fake asset (FFmpeg probe + metadata) → Whisper transcription (consent required) → per-locale translation jobs (es/fr) at vendor per-word rates → submit → reviewer rejects → resubmit → approve (cost accrual) → publish localized versions (safe markdown, i18n lookup, locale currency, sitemap, public catalog) → pay vendors → rights expiry removes the Spanish version from search/sitemap/cache → takedown removes the French version. One ViRit stack, 22 components, 9 tables, 12 guarded flows. Fake data only; private rights notes and vendor email never enter public search. Note: ViRit's translations component looks up wording you supply — it does not translate; human vendors do that here.</p>
+<div class="track" id="track"></div>
+<div class="card"><button id="runAll">Run the full journey</button><button id="reset">New asset/vendors</button>
+<p class="sub" id="codes"></p></div>
+<div id="steps"></div>
+<p class="sub">Backend: ViRit stack prog-11-media-localization. Findings: <a href="https://github.com/jumbledconceptsllc/virit-prog11-media-localization/blob/main/findings.md">full findings report</a>.</p>
+</main><script>
+const STACK="stk_4j4z2udrxdbx", KEY="vk_client_V9gRkj-aP5cswOfxAux-IJEGEZeVKpU6";
+const tag="ml"+Math.random().toString(36).slice(2,7);
+const AS="ASSET-"+tag,TR="TRAN-"+tag,VES="VES-"+tag,VFR="VFR-"+tag;
+const JES="JOBES-"+tag,JFR="JOBFR-"+tag,VERES="VERES-"+tag,VERFR="VERFR-"+tag;
+function wavB64(){const sr=16000,n=sr,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+ const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ ws(0,"RIFF");v.setUint32(4,36+n*2,true);ws(8,"WAVEfmt ");v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
+ v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,"data");v.setUint32(40,n*2,true);
+ let bin="";const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+ return btoa(bin);}
+const WAV=wavB64();
+document.getElementById("codes").textContent="Asset "+AS+" · es vendor "+VES+" (12¢/word) · fr vendor "+VFR+" (10¢/word) · 1,200 words each";
+const STEPS=[
+ ["Ingest asset + register es/fr vendors (probe + metadata)","mlSetupDemo",{actor:"ED-1",assetCode:AS,title:"Fake Harbor Film "+tag,slug:"fake-harbor-"+tag,sourceLocale:"en",rightsUntil:"2027-12-31",privateNote:"private rights memo "+tag,mediaBase64:WAV,durationSeconds:1,vendor1Code:VES,vendor1Name:"Fake Spanish Vendor",vendor1Email:tag+"@example.invalid",vendor1Locale:"es",vendor1RateCents:12,vendor2Code:VFR,vendor2Name:"Fake French Vendor",vendor2Email:tag+"fr@example.invalid",vendor2Locale:"fr",vendor2RateCents:10}],
+ ["Transcribe with Whisper (consent confirmed)","mlTranscribe",{actor:"ED-1",assetCode:AS,transcriptCode:TR,audioBase64:WAV,consentConfirmed:true,language:"en",wordCount:1200}],
+ ["Open Spanish job 1,200w × 12¢ = $144.00","mlCreateJob",{actor:"ED-1",jobCode:JES,versionCode:VERES,assetCode:AS,locale:"es",translatorCode:VES,wordCount:1200,rateCentsPerWord:12,costCents:14400,slug:"es-fake-harbor-"+tag}],
+ ["Open French job 1,200w × 10¢ = $120.00","mlCreateJob",{actor:"ED-1",jobCode:JFR,versionCode:VERFR,assetCode:AS,locale:"fr",translatorCode:VFR,wordCount:1200,rateCentsPerWord:10,costCents:12000,slug:"fr-fake-harbor-"+tag}],
+ ["Spanish vendor submits (script tag must be stripped)","mlSubmitTranslation",{actor:VES,jobCode:JES,title:"Puerto falso "+tag,bodyMarkdown:"# Puerto falso\n\nHola **mundo** <script>alert(1)<\/script>"}],
+ ["Reviewer rejects (terminology)","mlRejectJob",{actor:"RV-1",jobCode:JES,reason:"terminology fix needed"}],
+ ["Publish rejected version (must refuse)","mlPublishVersion",{actor:"PB-1",versionCode:VERES,publicationCode:"PUBX-"+tag,url:"https://example.invalid/es/"+tag,pages:[{url:"/es/"+tag}],resources:{es:{translation:{hello:"Hola {{name}}"}}},greetingKey:"hello",greetingName:"Ana",localeTag:"es_ES",currency:"EUR"}],
+ ["Spanish vendor resubmits corrected","mlSubmitTranslation",{actor:VES,jobCode:JES,title:"Puerto falso "+tag,bodyMarkdown:"# Puerto falso\n\nHola **mundo** corregido"}],
+ ["Reviewer approves Spanish (accrual $144.00)","mlApproveJob",{actor:"RV-1",jobCode:JES,accrualCode:"ACCES-"+tag}],
+ ["French vendor submits","mlSubmitTranslation",{actor:VFR,jobCode:JFR,title:"Port fictif "+tag,bodyMarkdown:"# Port fictif\n\nBonjour **monde**"}],
+ ["Reviewer approves French (accrual $120.00)","mlApproveJob",{actor:"RV-1",jobCode:JFR,accrualCode:"ACCFR-"+tag}],
+ ["Publish Spanish (sitemap + catalog + cache)","mlPublishVersion",{actor:"PB-1",versionCode:VERES,publicationCode:"PUBES-"+tag,url:"https://example.invalid/es/fake-harbor-"+tag,pages:[{url:"/es/fake-harbor-"+tag,changefreq:"weekly",priority:0.8}],resources:{es:{translation:{hello:"Hola {{name}}"}}},greetingKey:"hello",greetingName:"Ana",localeTag:"es_ES",currency:"EUR"}],
+ ["Publish French","mlPublishVersion",{actor:"PB-1",versionCode:VERFR,publicationCode:"PUBFR-"+tag,url:"https://example.invalid/fr/fake-harbor-"+tag,pages:[{url:"/es/fake-harbor-"+tag},{url:"/fr/fake-harbor-"+tag}],resources:{fr:{translation:{hello:"Bonjour {{name}}"}}},greetingKey:"hello",greetingName:"Ana",localeTag:"fr_FR",currency:"EUR"}],
+ ["Public catalog search finds both","mlPublicCatalog",{query:tag}],
+ ["Pay Spanish vendor $144.00","mlPayVendor",{actor:"PB-1",jobCode:JES,paymentCode:"PAYES-"+tag,amountCents:14400}],
+ ["Double pay (must refuse)","mlPayVendor",{actor:"PB-1",jobCode:JES,paymentCode:"PAYES2-"+tag,amountCents:14400}],
+ ["Expire Spanish rights (discovery removed)","mlExpireRights",{actor:"PB-1",versionCode:VERES,remainingPages:[{url:"/fr/fake-harbor-"+tag}],notificationCode:"NOTES-"+tag}],
+ ["Fetch expired Spanish (must refuse)","mlGetPublished",{versionCode:VERES}],
+ ["Withdraw French (takedown)","mlWithdrawVersion",{actor:"PB-1",versionCode:VERFR,remainingPages:[],notificationCode:"NOTFR-"+tag,reason:"fake takedown notice"}],
+ ["Public catalog now empty for this asset","mlPublicCatalog",{query:tag}],
+ ["Pay French vendor $120.00 (still owed)","mlPayVendor",{actor:"PB-1",jobCode:JFR,paymentCode:"PAYFR-"+tag,amountCents:12000}],
+];
+const track=document.getElementById("track"),stepsEl=document.getElementById("steps");
+STEPS.forEach(([label],i)=>{
+ const p=document.createElement("span");p.className="pill";p.id="pill"+i;p.textContent=label;track.appendChild(p);
+ const c=document.createElement("div");c.className="card";
+ c.innerHTML="<strong>"+(i+1)+". "+label+"</strong> <button>Run</button><pre id='out"+i+"'>not run yet</pre>";
+ c.querySelector("button").onclick=()=>runStep(i);stepsEl.appendChild(c);
+});
+async function runStep(i){
+ const [label,flow,input]=STEPS[i],out=document.getElementById("out"+i),t0=performance.now();
+ out.textContent="running…";
+ try{
+  const r=await fetch("https://virit.wesolvdit.com/api/x/stack.runFlow",{method:"POST",
+   headers:{"Authorization":"Bearer "+KEY,"Content-Type":"application/json"},
+   body:JSON.stringify({stackId:STACK,flow,input})});
+  const ms=Math.round(performance.now()-t0),body=await r.json();
+  const res=body.result&&body.result.result?body.result.result:(body.error||body);
+  out.innerHTML="<span class='"+(r.ok?"ok":"err")+"'>"+flow+" · HTTP "+r.status+" · "+ms+" ms</span>\n"+
+   JSON.stringify(res,null,1).slice(0,1800);
+  if(r.ok)document.getElementById("pill"+i).classList.add("done");
+ }catch(e){out.innerHTML="<span class='err'>Couldn't reach ViRit: "+e.message+"</span>";}
+}
+document.getElementById("runAll").onclick=async()=>{for(let i=0;i<STEPS.length;i++)await runStep(i);};
+document.getElementById("reset").onclick=()=>location.reload();
+</script></body></html>
